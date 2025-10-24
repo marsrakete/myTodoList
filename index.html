@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyTodoList – Todo-Listen-Manager</title>
+  <style>
+    :root {
+      --bg: #0f1115; --panel: #151923; --panel-2: #1b2030; --text: #e6e6e6; --muted: #9aa3b2;
+      --accent: #7c9cff; --accent-2: #a78bfa; --danger: #ff6b6b; --ok: #2ce38d; --card: #0f131d; --border: #2a3244; --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 800px at 10% 0%,#0c0f16,var(--bg));color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif}
+    .app{display:grid;grid-template-columns:280px 1fr;height:100vh}
+    aside{background:linear-gradient(180deg,var(--panel),var(--panel-2));border-right:1px solid var(--border);padding:16px;display:flex;flex-direction:column;gap:12px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0));position:sticky;top:0;z-index:5}
+    h1{font-size:16px;margin:0;letter-spacing:.4px;color:#f6f7fb}
+    .hint{color:var(--muted);font-size:12px}
+    .btn{appearance:none;border:1px solid var(--border);background:var(--panel-2);color:var(--text);padding:8px 10px;border-radius:12px;cursor:pointer;box-shadow:var(--shadow);transition:transform .05s,border-color .2s}
+    .btn:hover{border-color:#3a4260} .btn:active{transform:translateY(1px)}
+    .btn-primary{background:linear-gradient(180deg,var(--accent),var(--accent-2));border:0;color:#0b0e14;font-weight:600}
+    .btn-danger{border-color:#6b3030;background:#261618}
+    .input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:#0e121b;color:var(--text)}
+    .row{display:flex;gap:8px;align-items:center}
+    .lists{display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px}
+    .list-item{border:1px solid var(--border);background:var(--card);border-radius:14px;padding:10px;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+    .list-item.active{outline:2px solid var(--accent)} .list-name{font-weight:600} .list-meta{color:var(--muted);font-size:12px}
+    main{display:grid;grid-template-rows:auto 1fr auto auto auto}
+    .titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);position:sticky;top:48px;background:rgba(15,17,21,.6);backdrop-filter:blur(6px);z-index:4}
+    .titlebar input{font-size:16px;font-weight:700}
+    .toolbar{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap;background:linear-gradient(180deg,var(--panel),transparent);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+    .progress{width:100%;height:8px;background:#0a0e16;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+    .progress>div{height:100%;width:0%;background:linear-gradient(90deg,var(--ok),#90f)}
+    .items{padding:16px;overflow:auto}
+    .todo{border:1px solid var(--border);background:linear-gradient(180deg,#0f131d,#0b0f18);border-radius:16px;padding:10px;display:grid;grid-template-columns:auto 1fr auto auto auto;gap:10px;align-items:center;box-shadow:var(--shadow)}
+    .todo+.todo{margin-top:10px} .todo.dragging{opacity:.5}
+    .todo .text[contenteditable="true"]{outline:none;border-bottom:1px dashed transparent}
+    .todo .text[contenteditable="true"]:focus{border-color:#2b2f3a}
+    .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;border:1px solid var(--border);background:#0e121b;font-size:12px;color:var(--muted)}
+    .handle{cursor:grab;user-select:none} .priority{min-width:110px}
+    .done .text{text-decoration:line-through;color:var(--muted)} .done{opacity:.85}
+    .footer{padding:12px 16px;border-top:1px solid var(--border);color:var(--muted);display:flex;justify-content:space-between}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:1px solid var(--border);background:#0b0f16;border-radius:6px;padding:0 6px}
+    @media (max-width:900px){.app{grid-template-columns:1fr} aside{height:45vh} main{height:55vh} .titlebar{top:48px}}
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+    .modal{width:min(900px,96vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+    .modal header{position:sticky;top:0;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));border-bottom:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+    .modal .content{padding:16px;display:grid;gap:12px;background:linear-gradient(180deg,var(--panel-2),transparent)}
+    .modal .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .modal .card{border:1px solid var(--border);background:var(--card);border-radius:12px;padding:12px}
+    .bad{color:var(--danger)} .warn{color:#eab308} .good{color:var(--ok)}
+    .collapse{border:1px solid var(--border);background:#0d111a;border-radius:12px}
+    .collapse>.head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;cursor:pointer}
+    .collapse>.body{max-height:0;overflow:hidden;transition:max-height .25s ease;border-top:1px solid var(--border)}
+    .collapse.expanded>.body{max-height:260px;overflow:auto}
+    .collapse .badge{font-size:12px;color:var(--muted);border:1px solid var(--border);padding:2px 6px;border-radius:999px}
+    @media (max-width:800px){.modal .grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="row">
+        <input id="newListName" class="input" placeholder="Neue Liste… (z. B. Arbeit)" />
+        <button id="addListBtn" class="btn btn-primary">+ Liste</button>
+      </div>
+      <div class="lists" id="lists"></div>
+      <div class="hint">Tipp: Ziehe Einträge per Drag & Drop um. Drücke <span class="kbd">Enter</span> in einem Feld, um zu speichern.</div>
+      <div class="row" style="margin-top:auto;gap:6px;flex-wrap:wrap">
+        <button id="importJSON" class="btn" title="JSON-Datei importieren">Import JSON</button>
+        <input id="fileJSON" type="file" accept="application/json,.json" hidden>
+        <button id="backupNow" class="btn" title="Sicherung als JSON im Browser speichern">Backup jetzt</button>
+        <button id="restoreBackup" class="btn" title="Letztes Backup wiederherstellen">Backup wiederherstellen</button>
+        <button id="exportJSON" class="btn" title="Alle Listen als JSON exportieren">Alle als JSON</button>
+        <button id="clearAll" class="btn btn-danger" title="Lokal gespeicherte Daten entfernen">Lokal löschen</button>
+      </div>
+    </aside>
+
+    <main>
+      <header>
+        <h1>MyTodoList</h1>
+        <span class="hint" id="status">Bereit</span>
+      </header>
+
+      <div class="titlebar">
+        <input id="listTitle" class="input" placeholder="Listenname" />
+        <div class="row">
+          <button id="addItemBtn" class="btn btn-primary">+ Eintrag</button>
+          <button id="deleteListBtn" class="btn btn-danger">Liste löschen</button>
+          <button id="sendList" class="btn">Todo-Liste versenden</button>
+        </div>
+      </div>
+
+      <!-- Items direkt unter der Titlebar -->
+      <div class="items" id="items"></div>
+
+      <!-- Toolbar darunter, damit Liste sofort sichtbar ist -->
+      <div class="toolbar">
+        <input id="searchText" class="input" placeholder="Suche in Einträgen… (Strg+F)" style="min-width:200px" />
+        <select id="filterStatus" class="input" style="min-width:140px" title="Status filtern">
+          <option value="all">Alle</option>
+          <option value="open">Offen</option>
+          <option value="done">Erledigt</option>
+        </select>
+        <select id="filterMinPrio" class="input priority" style="min-width:150px" title="Mindestpriorität">
+          <option value="1">Ab Priorität 1</option>
+          <option value="2">Ab Priorität 2</option>
+          <option value="3" selected>Ab Priorität 3</option>
+          <option value="4">Ab Priorität 4</option>
+          <option value="5">Ab Priorität 5</option>
+        </select>
+        <label class="pill"><input type="checkbox" id="hideDone" style="margin-right:6px"> Erledigte ausblenden (H)</label>
+        <button id="sortByPriority" class="btn">Nach Priorität sortieren</button>
+        <button id="bulkComplete" class="btn">Alle erledigen</button>
+        <button id="bulkDelete" class="btn btn-danger">Alle löschen</button>
+      </div>
+
+      <div class="progress"><div id="progressFill"></div></div>
+
+      <div class="footer">
+        <span id="counts">0 offen · 0 erledigt</span>
+        <span class="hint">Auto-Speicher aktiv</span>
+      </div>
+    </main>
+  </div>
+
+  <template id="todoTemplate">
+    <div class="todo" draggable="true">
+      <div class="pill handle" title="Ziehen, um zu verschieben">☰</div>
+      <input type="checkbox" class="check" title="Erledigt umschalten" />
+      <div class="text" contenteditable="true" spellcheck="false"></div>
+      <select class="priority input priority" title="Priorität">
+        <option value="5">Priorität 5 (kritisch)</option>
+        <option value="4">Priorität 4</option>
+        <option value="3" selected>Priorität 3</option>
+        <option value="2">Priorität 2</option>
+        <option value="1">Priorität 1 (niedrig)</option>
+      </select>
+      <button class="btn btn-danger del" title="Eintrag löschen">Löschen</button>
+    </div>
+  </template>
+
+  <!-- Import Preview Modal -->
+  <div id="importPreview" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="importTitle" style="display:none">
+    <div class="modal">
+      <header>
+        <div>
+          <strong id="importTitle">Import-Vorschau</strong>
+          <div class="hint" id="importSubtitle"></div>
+        </div>
+        <div class="row">
+          <button id="importMerge" class="btn">Zusammenführen</button>
+          <button id="importReplace" class="btn btn-danger">Überschreiben</button>
+          <button id="importCancel" class="btn">Abbrechen</button>
+        </div>
+      </header>
+      <div class="content">
+        <div class="grid">
+          <div class="card">
+            <div class="hint" style="margin-bottom:6px">Zusammenfassung</div>
+            <div id="importStats"></div>
+          </div>
+          <div class="card">
+            <div class="hint" style="margin-bottom:6px">Prüfung</div>
+            <ul id="importChecks" style="margin:0;padding-left:18px"></ul>
+          </div>
+        </div>
+        <div class="card">
+          <div class="hint" style="margin-bottom:6px">Listen & Beispiel-Einträge</div>
+          <div id="importLists"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==== Config & State ====
+    const storageKey = 'mytodolists.v1';
+    const storageKeyBackup = storageKey + '.backup';
+    const APP_VERSION = '1.3.7';
+    const MAX_LEN = 250;
+    // Korrektes Regex (keine Doppel-Escapes): entfernt nur Steuerzeichen, Bidi, Newlines, Slash, Backslash
+    const FORBIDDEN_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202E\u2066-\u2069\n\r\\\/]/g; // <- im Canvas als Text muss \ stehen
+
+    let state = load() || { version: APP_VERSION, lists: [], ui: { filterStatus:'all', filterMinPrio:3, hideDone:false, search:'' } };
+    let selectedListId = state.lists[0]?.id || null;
+
+    // ==== Utils ====
+    function uid(){ return Math.random().toString(36).slice(2,10); }
+    function nowISO(){ return new Date().toISOString(); }
+    function load(){ try { return JSON.parse(localStorage.getItem(storageKey)); } catch { return null; } }
+    function save(){ localStorage.setItem(storageKey, JSON.stringify(state)); flash('Gespeichert'); renderSidebar(); renderMain(); }
+    function flash(msg){ const el = document.getElementById('status'); el.textContent = msg; clearTimeout(flash._t); flash._t = setTimeout(()=> el.textContent='Bereit', 900); }
+    function ensureUI(){ if(!state.ui) state.ui={filterStatus:'all',filterMinPrio:3,hideDone:false,search:''}; ['filterStatus','filterMinPrio','hideDone','search'].forEach(k=>{ if(!(k in state.ui)) state.ui[k] = (k==='filterMinPrio'?3:(k==='hideDone'?false:'')); }); }
+    function sanitizeWithInfo(str){ const original = String(str ?? ''); const removed = original.replace(FORBIDDEN_RE,''); const truncated = removed.length>MAX_LEN; const value = truncated?removed.slice(0,MAX_LEN):removed; return { value, changed:value!==original, truncated, removedCount: original.length-removed.length }; }
+    function sanitizeListName(str){ const r = sanitizeWithInfo(str); return r.value || 'Liste'; }
+    function getSelectedList(){ return state.lists.find(l=> l.id===selectedListId) || null; }
+
+    // ==== DOM ====
+    const elLists = document.getElementById('lists');
+    const elItems = document.getElementById('items');
+    const elNewListName = document.getElementById('newListName');
+    const elAddListBtn = document.getElementById('addListBtn');
+    const elListTitle = document.getElementById('listTitle');
+    const elAddItemBtn = document.getElementById('addItemBtn');
+    const elSortByPriority = document.getElementById('sortByPriority');
+    const elCounts = document.getElementById('counts');
+    const elExportJSON = document.getElementById('exportJSON');
+    const elImportJSON = document.getElementById('importJSON');
+    const elFileJSON = document.getElementById('fileJSON');
+    const elClearAll = document.getElementById('clearAll');
+    const elFilterStatus = document.getElementById('filterStatus');
+    const elFilterMinPrio = document.getElementById('filterMinPrio');
+    const elHideDone = document.getElementById('hideDone');
+    const elSearchText = document.getElementById('searchText');
+    const elProgressFill = document.getElementById('progressFill');
+    const elSendList = document.getElementById('sendList');
+    const elBackupNow = document.getElementById('backupNow');
+    const elRestoreBackup = document.getElementById('restoreBackup');
+    const elDeleteListBtn = document.getElementById('deleteListBtn');
+
+    // ==== Sidebar ====
+    function renderSidebar(){
+      elLists.innerHTML = '';
+      state.lists.forEach(list => {
+        const div = document.createElement('div');
+        div.className = 'list-item' + (list.id === selectedListId ? ' active' : '');
+        div.onclick = () => { selectedListId = list.id; renderMain(); renderSidebar(); };
+        const name = document.createElement('div'); name.className = 'list-name'; name.textContent = list.name || 'Unbenannt';
+        const meta = document.createElement('div'); meta.className = 'list-meta';
+        const open = list.items.filter(i=>!i.done).length; const done = list.items.length - open;
+        meta.textContent = `${open} offen · ${done} erledigt`;
+        div.appendChild(name); div.appendChild(meta); elLists.appendChild(div);
+      });
+    }
+
+    // ==== Main ====
+    function renderMain(){
+      ensureUI();
+      const list = getSelectedList();
+      if (!list){
+        elListTitle.value = '';
+        elItems.innerHTML = '<div class="hint">Erstelle links eine neue Liste, um zu starten.</div>';
+        elCounts.textContent = '0 offen · 0 erledigt';
+        if (elProgressFill) elProgressFill.style.width = '0%';
+        if (elDeleteListBtn) elDeleteListBtn.disabled = true;
+        return;
+      }
+      if (elDeleteListBtn) elDeleteListBtn.disabled = false;
+      elListTitle.value = list.name;
+      elFilterStatus.value = state.ui.filterStatus;
+      elFilterMinPrio.value = String(state.ui.filterMinPrio);
+      elHideDone.checked = !!state.ui.hideDone;
+      elSearchText.value = state.ui.search || '';
+
+      list.items.sort((a,b)=> (a.order??0)-(b.order??0));
+
+      const status = state.ui.filterStatus;
+      const minP = Number(state.ui.filterMinPrio) || 1;
+      const q = (state.ui.search || '').toLowerCase();
+      const hideDone = !!state.ui.hideDone;
+      const filtered = list.items.filter(i => {
+        const statusOk = status === 'all' ? true : status === 'open' ? !i.done : !!i.done;
+        const prioOk = (i.priority ?? 1) >= minP;
+        const searchOk = !q || (i.text || '').toLowerCase().includes(q);
+        const hideOk = hideDone ? !i.done : true;
+        return statusOk && prioOk && searchOk && hideOk;
+      });
+
+      elItems.innerHTML = '';
+      for (const item of filtered){ elItems.appendChild(renderTodo(item)); }
+      updateCounts();
+
+      const open = list.items.filter(i=>!i.done).length; const done = list.items.length - open; const total = open+done;
+      const pct = total ? Math.round((done/total)*100) : 0; if (elProgressFill) elProgressFill.style.width = pct + '%';
+    }
+
+    function renderTodo(item){
+      const tpl = document.getElementById('todoTemplate');
+      const el = tpl.content.firstElementChild.cloneNode(true);
+      el.dataset.id = item.id;
+      const check = el.querySelector('.check');
+      const text = el.querySelector('.text');
+      const sel = el.querySelector('.priority');
+      const del = el.querySelector('.del');
+      el.classList.toggle('done', !!item.done);
+      check.checked = !!item.done;
+      text.textContent = item.text || '';
+      sel.value = String(item.priority ?? 3);
+
+      // Drag & Drop
+      el.addEventListener('dragstart', (e)=>{ el.classList.add('dragging'); e.dataTransfer.setData('text/plain', item.id); });
+      el.addEventListener('dragend', ()=> el.classList.remove('dragging'));
+      el.addEventListener('dragover', (e)=> e.preventDefault());
+      el.addEventListener('drop', (e)=>{ e.preventDefault(); const sourceId = e.dataTransfer.getData('text/plain'); const targetId = el.dataset.id; if (sourceId && targetId && sourceId !== targetId) reorderWithinList(sourceId, targetId); });
+
+      check.addEventListener('change', ()=> { item.done = check.checked; save(); });
+      text.addEventListener('keydown', (e)=> { if (e.key === 'Enter'){ e.preventDefault(); text.blur(); } });
+      text.addEventListener('blur', ()=> {
+        const res = sanitizeWithInfo(text.textContent);
+        if (res.truncated || res.removedCount > 0) flash(`Text bereinigt${res.truncated ? ' und gekürzt auf 250' : ''} Zeichen`);
+        text.textContent = res.value; item.text = res.value; save();
+      });
+      sel.addEventListener('change', ()=> { item.priority = Number(sel.value); save(); });
+      del.addEventListener('click', ()=> deleteItem(item.id));
+      return el;
+    }
+
+    function updateCounts(){
+      const list = getSelectedList(); if (!list) return;
+      const open = list.items.filter(i=>!i.done).length; const done = list.items.length - open;
+      document.getElementById('counts').textContent = `${open} offen · ${done} erledigt`;
+    }
+
+    // ==== List ops ====
+    function addList(name){ const newList = { id: uid(), name: sanitizeListName((name||'').trim() || 'Neue Liste'), items: [], createdAt: nowISO() }; state.lists.push(newList); selectedListId = newList.id; save(); }
+    function renameList(newName){ const list = getSelectedList(); if (!list) return; const cleaned = sanitizeListName(newName); if (cleaned !== newName) flash('Unerlaubte Zeichen im Listennamen entfernt'); list.name = cleaned; save(); }
+    function deleteCurrentList(){ const list = getSelectedList(); if (!list) return; if (!confirm(`Liste "${list.name}" wirklich löschen?`)) return; const idx = state.lists.findIndex(l=> l.id===list.id); if (idx>-1) state.lists.splice(idx,1); selectedListId = state.lists[0]?.id || null; save(); }
+
+    // ==== Item ops ====
+    function addItem(){ const list = getSelectedList(); if (!list) return; const maxOrder = Math.max(0, ...list.items.map(i=> i.order || 0)); const itm = { id: uid(), text: 'Neuer Eintrag', done:false, priority:3, order:maxOrder+1, createdAt: nowISO() }; list.items.push(itm); save(); requestAnimationFrame(()=>{ const el = document.querySelector(`[data-id="${itm.id}"] .text`); if (el){ el.focus(); document.execCommand('selectAll', false, null); } }); }
+    function deleteItem(id){ const list = getSelectedList(); if (!list) return; list.items = list.items.filter(i=> i.id !== id); save(); }
+    function reorderWithinList(sourceId, targetId){ const list = getSelectedList(); if (!list) return; const sIdx = list.items.findIndex(i=> i.id === sourceId); const tIdx = list.items.findIndex(i=> i.id === targetId); if (sIdx===-1||tIdx===-1) return; const [moved] = list.items.splice(sIdx,1); list.items.splice(tIdx,0,moved); list.items.forEach((i,idx)=> i.order = idx+1); save(); }
+    function sortByPriorityDesc(){ const list = getSelectedList(); if (!list) return; list.items.sort((a,b)=> (b.priority??0)-(a.priority??0)); list.items.forEach((i,idx)=> i.order = idx+1); save(); }
+
+    // ==== Import (JSON) + Vorschau ====
+    function normalizeState(obj){ const base = { version: APP_VERSION, lists: [], ui: { filterStatus:'all', filterMinPrio:3, hideDone:false, search:'' } }; if (!obj) return base; const inputLists = Array.isArray(obj?.lists) ? obj.lists : (Array.isArray(obj) ? obj : []); const lists = inputLists.map(l => ({ id: String(l.id || uid()), name: sanitizeListName(l.name || 'Import'), createdAt: String(l.createdAt || nowISO()), items: Array.isArray(l.items) ? l.items.map(i => { const s = sanitizeWithInfo(i.text || ''); return { id: String(i.id || uid()), text: s.value, done: !!i.done, priority: (Number(i.priority ?? 3) >=1 && Number(i.priority)<=5) ? Number(i.priority) : 3, order: Number(i.order ?? 0), createdAt: String(i.createdAt || nowISO()) }; }) : [] })); return { version: obj.version || APP_VERSION, lists, ui: obj.ui || base.ui }; }
+    function validateImport(nstate){ const errors = [], warnings = []; let listCount = nstate.lists.length; let itemCount = 0; let forbiddenHits = 0; let truncatedHits = 0; let emptyText = 0; let badPrio = 0; nstate.lists.forEach((l,li)=> { if (!l.name || !l.name.trim()) warnings.push(`Liste ${li+1} hat keinen Namen`); l.items.forEach((it)=> { itemCount++; const info = sanitizeWithInfo(it.text||''); if (info.removedCount) forbiddenHits += 1; if (info.truncated) truncatedHits += 1; if (!info.value) emptyText += 1; if (it.priority<1||it.priority>5||Number.isNaN(it.priority)) badPrio += 1; }); }); if (!listCount) errors.push('Keine Listen im Import gefunden.'); if (forbiddenHits) warnings.push(`${forbiddenHits} Einträge enthielten verbotene Zeichen (entfernt).`); if (truncatedHits) warnings.push(`${truncatedHits} Einträge wurden auf ${MAX_LEN} Zeichen gekürzt.`); if (emptyText) warnings.push(`${emptyText} Einträge ohne Text.`); if (badPrio) warnings.push(`${badPrio} Einträge mit ungültiger Priorität (auf 3 gesetzt).`); return { errors, warnings, stats: { listCount, itemCount } }; }
+    function showImportPreview(nstate, kind, filename){ const modal = document.getElementById('importPreview'); const title = document.getElementById('importTitle'); const subtitle = document.getElementById('importSubtitle'); const statsEl = document.getElementById('importStats'); const checks = document.getElementById('importChecks'); const lists = document.getElementById('importLists'); const { errors, warnings, stats } = validateImport(nstate); showImportPreview._pending = nstate; title.textContent = `Import-Vorschau (${kind})`; subtitle.textContent = filename ? `Datei: ${filename}` : ''; statsEl.innerHTML = `<div><strong>${stats.listCount}</strong> Listen · <strong>${stats.itemCount}</strong> Einträge</div>`; checks.innerHTML = ''; if (!errors.length && !warnings.length){ const li = document.createElement('li'); li.innerHTML = '<span class="good">Keine Probleme gefunden.</span>'; checks.appendChild(li); } errors.forEach(e=>{ const li=document.createElement('li'); li.innerHTML = `<span class="bad">${e}</span>`; checks.appendChild(li); }); warnings.forEach(w=>{ const li=document.createElement('li'); li.innerHTML = `<span class="warn">${w}</span>`; checks.appendChild(li); }); lists.innerHTML = ''; nstate.lists.slice(0,20).forEach((L,idx)=>{ const wrap = document.createElement('div'); wrap.className = 'collapse'; const head = document.createElement('div'); head.className = 'head'; head.innerHTML = `<div><strong>${L.name}</strong> <span class="hint">(${L.items.length} Einträge)</span></div>`; const badge = document.createElement('span'); badge.className='badge'; badge.textContent='Anzeigen'; head.appendChild(badge); wrap.appendChild(head); const body = document.createElement('div'); body.className='body'; const ul = document.createElement('ul'); ul.style.margin='0'; ul.style.padding='10px 16px 12px'; ul.style.listStyle='disc inside'; const maxItems = Math.min(200, L.items.length); for (let i=0;i<maxItems;i++){ const it=L.items[i]; const li=document.createElement('li'); li.textContent = `${it.text} [P${it.priority}] ${it.done?'✓':''}`; ul.appendChild(li); } if (L.items.length>maxItems){ const more=document.createElement('div'); more.className='hint'; more.style.padding='0 16px 12px'; more.textContent = `… und ${L.items.length-maxItems} weitere`; body.appendChild(ul); body.appendChild(more); } else { body.appendChild(ul); } wrap.appendChild(body); head.addEventListener('click', ()=>{ const exp = wrap.classList.toggle('expanded'); badge.textContent = exp ? 'Verbergen' : 'Anzeigen'; }); if (idx<2){ wrap.classList.add('expanded'); badge.textContent='Verbergen'; } lists.appendChild(wrap); }); document.getElementById('importMerge').disabled = errors.length > 0; document.getElementById('importReplace').disabled = errors.length > 0; modal.style.display = 'flex'; document.getElementById('importCancel').onclick = ()=> { modal.style.display='none'; showImportPreview._pending = null; }; document.getElementById('importMerge').onclick = ()=> applyImport('merge'); document.getElementById('importReplace').onclick = ()=> applyImport('replace'); }
+    function applyImport(mode){ const nstate = showImportPreview._pending; if (!nstate) return; if (mode==='replace'){ state = normalizeState(nstate); } else { const existingIds = new Set(state.lists.map(l=>l.id)); for (const nl of normalizeState(nstate).lists){ let lid = nl.id; if (existingIds.has(lid)) lid = uid(); const items = nl.items.map(it=> ({...it, id: uid()})); state.lists.push({...nl, id: lid, items}); } state.ui = nstate.ui || state.ui; } selectedListId = state.lists[0]?.id || null; save(); document.getElementById('importPreview').style.display='none'; flash(mode==='replace'?'Import übernommen (Überschreiben)':'Import übernommen (Zusammenführen)'); }
+    async function importFromJSONFile(file){ try { const txt = await file.text(); const parsed = JSON.parse(txt); const nstate = normalizeState(parsed); showImportPreview(nstate, 'JSON', file.name); } catch(e){ alert('Fehler beim JSON-Import: ' + e.message); } }
+
+    // ==== Export / Backup ====
+    function download(filename, text, mime='application/json'){ const a=document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:mime})); a.download = filename; a.click(); setTimeout(()=> URL.revokeObjectURL(a.href), 1000); }
+    function exportJSON(){ const payload = JSON.stringify({ ...state, version: APP_VERSION }, null, 2); download('todo-lists.json', payload, 'application/json'); }
+    function makeBackup(reason){ const data = { ts: nowISO(), version: APP_VERSION, state }; localStorage.setItem(storageKeyBackup, JSON.stringify(data)); }
+    function loadBackup(){ try { return JSON.parse(localStorage.getItem(storageKeyBackup)); } catch { return null; } }
+
+    // ==== Events ====
+    elAddListBtn.addEventListener('click', ()=>{ addList(elNewListName.value); elNewListName.value=''; elNewListName.focus(); });
+    elNewListName.addEventListener('keydown', (e)=>{ if (e.key==='Enter'){ addList(elNewListName.value); elNewListName.value=''; } });
+
+    elListTitle.addEventListener('keydown', (e)=>{ if (e.key==='Enter'){ e.preventDefault(); elListTitle.blur(); } });
+    elListTitle.addEventListener('blur', ()=> renameList(elListTitle.value));
+
+    elAddItemBtn.addEventListener('click', addItem);
+    elSortByPriority.addEventListener('click', sortByPriorityDesc);
+    if (elDeleteListBtn) elDeleteListBtn.addEventListener('click', deleteCurrentList);
+
+    elExportJSON.addEventListener('click', exportJSON);
+    elImportJSON.addEventListener('click', ()=> elFileJSON.click());
+    elFileJSON.addEventListener('change', (e)=>{ const f = e.target.files?.[0]; if (f) importFromJSONFile(f); e.target.value=''; });
+
+    elClearAll.addEventListener('click', ()=>{ if (!confirm('Alle lokal gespeicherten Daten löschen?')) return; makeBackup('clear-all'); localStorage.removeItem(storageKey); state = { version: APP_VERSION, lists: [], ui: { filterStatus:'all', filterMinPrio:3, hideDone:false, search:'' } }; selectedListId=null; renderSidebar(); renderMain(); flash('Zurückgesetzt (Backup erstellt)'); });
+
+    elFilterStatus.addEventListener('change', ()=>{ state.ui.filterStatus = elFilterStatus.value; localStorage.setItem(storageKey, JSON.stringify(state)); renderMain(); });
+    elFilterMinPrio.addEventListener('change', ()=>{ state.ui.filterMinPrio = Number(elFilterMinPrio.value); localStorage.setItem(storageKey, JSON.stringify(state)); renderMain(); });
+    elHideDone.addEventListener('change', ()=>{ state.ui.hideDone = elHideDone.checked; save(); });
+    elSearchText.addEventListener('input', ()=>{ state.ui.search = elSearchText.value; localStorage.setItem(storageKey, JSON.stringify(state)); renderMain(); });
+
+    document.getElementById('bulkComplete').addEventListener('click', ()=>{ const list = getSelectedList(); if (!list) return; list.items.forEach(i=> i.done = true); save(); });
+    document.getElementById('bulkDelete').addEventListener('click', ()=>{ const list = getSelectedList(); if (!list) return; if (!confirm('Wirklich alle Einträge in dieser Liste löschen?')) return; list.items = []; save(); });
+
+    elSendList.addEventListener('click', ()=>{ const list = getSelectedList(); if (!list) return; const lines = []; lines.push(`# ${list.name}`); const open = list.items.filter(i=>!i.done).length; const done = list.items.length - open; lines.push(`Status: ${done}/${list.items.length} erledigt`); lines.push(''); list.items.sort((a,b)=> (a.order??0)-(b.order??0)).forEach(i => lines.push(`${i.done ? '[x]' : '[ ]'} P${i.priority} — ${i.text}`)); const body = encodeURIComponent(lines.join('\n')); const subject = encodeURIComponent(`Todo-Liste: ${list.name}`); window.location.href = `mailto:?subject=${subject}&body=${body}`; });
+
+    document.addEventListener('keydown', (e) => { const tag = (e.target.tagName || '').toLowerCase(); const inInput = tag==='input' || e.target.isContentEditable || tag==='textarea' || tag==='select'; if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='f'){ e.preventDefault(); elSearchText?.focus(); return; } if (inInput) return; if (e.key.toLowerCase()==='n') addItem(); if (e.key.toLowerCase()==='h'){ elHideDone.checked = !elHideDone.checked; elHideDone.dispatchEvent(new Event('change')); } });
+
+    // ==== Init ====
+    if (!state.lists.length){ state.lists.push({ id: uid(), name: 'Beispiel', createdAt: nowISO(), items: [ { id: uid(), text: 'Willkommen bei MyTodoList', done:false, priority:3, order:1, createdAt: nowISO() }, { id: uid(), text: 'Eintrag per Klick bearbeiten', done:false, priority:2, order:2, createdAt: nowISO() }, { id: uid(), text: 'Per ☰ ziehen, umsortieren', done:false, priority:5, order:3, createdAt: nowISO() } ] }); selectedListId = state.lists[0].id; save(); } else { renderSidebar(); renderMain(); }
+  </script>
+</body>
+</html>
